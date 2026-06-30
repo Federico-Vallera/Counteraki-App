@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Tally</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1c1b1a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tally">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #1c1b1a;
+    --surface: #242220;
+    --surface-raised: #2b2925;
+    --line: #38352f;
+    --ink: #f2ede3;
+    --ink-dim: #948c7d;
+    --ink-faint: #5f594e;
+    --brass: #c9a04e;
+    --moss: #7fa876;
+    --clay: #c1573d;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color: transparent; }
+  html,body{ margin:0; padding:0; height:100%; background:var(--bg); }
+  body{
+    font-family:'Space Grotesk', sans-serif;
+    color:var(--ink);
+    display:flex;
+    flex-direction:column;
+    height:100vh;
+    overflow:hidden;
+    user-select:none;
+  }
+
+  /* ---------- Top: profile tabs ---------- */
+  .tabs-row{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding:14px 14px 10px;
+    overflow-x:auto;
+    scrollbar-width:none;
+    flex-shrink:0;
+    border-bottom:1px solid var(--line);
+  }
+  .tabs-row::-webkit-scrollbar{ display:none; }
+  .tab{
+    flex-shrink:0;
+    padding:8px 14px;
+    border-radius:20px;
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:0.2px;
+    color:var(--ink-dim);
+    background:transparent;
+    border:1px solid var(--line);
+    cursor:pointer;
+    white-space:nowrap;
+    transition: all .15s ease;
+  }
+  .tab.active{
+    color:#1c1b1a;
+    background:var(--brass);
+    border-color:var(--brass);
+  }
+  .tab-add{
+    flex-shrink:0;
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    border:1px dashed var(--ink-faint);
+    color:var(--ink-dim);
+    background:transparent;
+    font-size:18px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+  .tab-menu-btn{
+    flex-shrink:0;
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    border:none;
+    background:transparent;
+    color:var(--ink-faint);
+    font-size:18px;
+    cursor:pointer;
+  }
+  .tab-theme-btn{
+    margin-left:auto;
+    flex-shrink:0;
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    border:1px solid var(--line);
+    background:var(--brass);
+    color:transparent;
+    font-size:0;
+    cursor:pointer;
+  }
+
+  /* ---------- Center: counter display ---------- */
+  .counter-zone{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    padding:10px 16px;
+    min-height:0;
+  }
+  .profile-name{
+    font-size:13px;
+    font-weight:600;
+    letter-spacing:2.5px;
+    text-transform:uppercase;
+    color:var(--ink-dim);
+    margin-bottom:10px;
+  }
+  .digit-strip{
+    display:flex;
+    gap:3px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .digit-cell{
+    font-family:'DM Mono', monospace;
+    font-weight:500;
+    font-size:clamp(36px, 13vw, 64px);
+    width:0.78em;
+    height:1.18em;
+    background:linear-gradient(180deg, var(--surface-raised) 0%, var(--surface) 100%);
+    border:1px solid var(--line);
+    border-radius:6px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    position:relative;
+    color:var(--ink);
+  }
+  .digit-cell.symbol{
+    background:transparent;
+    border-color:transparent;
+    color:var(--ink-dim);
+    width:0.5em;
+  }
+  .digit-cell::after{
+    content:'';
+    position:absolute;
+    left:0; right:0; top:50%;
+    height:1px;
+    background:rgba(0,0,0,0.35);
+  }
+  .digit-cell.symbol::after{ display:none; }
+  .digit-cell.negative{ color:var(--clay); }
+
+  .empty-state{
+    text-align:center;
+    color:var(--ink-dim);
+    padding:0 30px;
+  }
+  .empty-state h2{
+    font-size:18px;
+    color:var(--ink);
+    margin:0 0 6px;
+  }
+  .empty-state p{
+    font-size:14px;
+    line-height:1.5;
+    margin:0 0 18px;
+  }
+  .empty-state button{
+    background:var(--brass);
+    color:#1c1b1a;
+    border:none;
+    padding:10px 20px;
+    border-radius:20px;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+  }
+
+  /* ---------- Bottom: ledger ---------- */
+  .ledger{
+    flex-shrink:0;
+    max-height:34vh;
+    overflow-y:auto;
+    border-top:1px solid var(--line);
+    background:var(--surface);
+  }
+  .ledger-row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding:10px 16px;
+    border-bottom:1px solid var(--line);
+  }
+  .ledger-row .dot{
+    width:8px; height:8px; border-radius:50%;
+    flex-shrink:0;
+  }
+  .dot.add{ background:var(--moss); }
+  .dot.sub{ background:var(--clay); }
+  .ledger-meta{ flex:1; min-width:0; }
+  .ledger-op-name{
+    font-size:14px; font-weight:600;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .ledger-date{ font-size:11px; color:var(--ink-faint); margin-top:1px; }
+  .ledger-amount{
+    font-family:'DM Mono', monospace;
+    font-size:15px;
+    font-weight:500;
+    flex-shrink:0;
+  }
+  .ledger-amount.add{ color:var(--moss); }
+  .ledger-amount.sub{ color:var(--clay); }
+  .ledger-del{
+    flex-shrink:0;
+    color:var(--ink-faint);
+    background:transparent;
+    border:none;
+    font-size:16px;
+    cursor:pointer;
+    padding:4px 2px;
+  }
+  .ledger-empty{
+    padding:18px 16px;
+    color:var(--ink-faint);
+    font-size:13px;
+    text-align:center;
+  }
+
+  /* ---------- Entry bar ---------- */
+  .entry-bar{
+    flex-shrink:0;
+    display:flex;
+    gap:8px;
+    padding:10px 12px calc(12px + env(safe-area-inset-bottom));
+    background:var(--surface);
+    border-top:1px solid var(--line);
+  }
+  .entry-toggle{
+    flex-shrink:0;
+    width:44px;
+    border-radius:10px;
+    border:1px solid var(--line);
+    background:var(--clay);
+    color:#fff;
+    font-family:'DM Mono', monospace;
+    font-size:20px;
+    font-weight:500;
+    cursor:pointer;
+  }
+  .entry-toggle.is-add{ background:var(--moss); }
+  .entry-bar input{
+    background:var(--surface-raised);
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--ink);
+    font-family:'Space Grotesk', sans-serif;
+    font-size:14px;
+    padding:0 10px;
+    outline:none;
+  }
+  .entry-bar input::placeholder{ color:var(--ink-faint); }
+  #op-name{ flex:1.3; min-width:0; }
+  #op-amount{ flex:0.8; min-width:0; font-family:'DM Mono', monospace; }
+  .entry-submit{
+    flex-shrink:0;
+    width:44px;
+    border-radius:10px;
+    border:none;
+    background:var(--brass);
+    color:#1c1b1a;
+    font-size:18px;
+    font-weight:700;
+    cursor:pointer;
+  }
+  .entry-submit:disabled{ opacity:0.35; }
+
+  /* ---------- Modal ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0;
+    background:rgba(0,0,0,0.55);
+    display:none;
+    align-items:flex-end;
+    justify-content:center;
+    z-index:10;
+  }
+  .modal-backdrop.open{ display:flex; }
+  .modal{
+    width:100%;
+    max-width:480px;
+    background:var(--surface);
+    border-radius:18px 18px 0 0;
+    padding:22px 20px calc(22px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+  }
+  .modal h3{
+    margin:0 0 16px;
+    font-size:16px;
+    letter-spacing:0.3px;
+  }
+  .modal label{
+    display:block;
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:1.5px;
+    color:var(--ink-dim);
+    margin-bottom:6px;
+  }
+  .modal input{
+    width:100%;
+    background:var(--surface-raised);
+    border:1px solid var(--line);
+    border-radius:10px;
+    color:var(--ink);
+    font-family:'Space Grotesk', sans-serif;
+    font-size:15px;
+    padding:11px 12px;
+    margin-bottom:16px;
+    outline:none;
+  }
+  .modal .row{ display:flex; gap:10px; margin-top:4px; }
+  .modal button{
+    flex:1;
+    padding:12px;
+    border-radius:10px;
+    border:none;
+    font-weight:700;
+    font-size:14px;
+    cursor:pointer;
+  }
+  .modal .btn-cancel{ background:transparent; border:1px solid var(--line); color:var(--ink-dim); }
+  .modal .btn-confirm{ background:var(--brass); color:#1c1b1a; }
+  .modal .btn-danger{ background:var(--clay); color:#fff; }
+
+  .swatch-grid{
+    display:grid;
+    grid-template-columns:repeat(4, 1fr);
+    gap:12px;
+    margin-bottom:18px;
+  }
+  .swatch{
+    aspect-ratio:1;
+    border-radius:14px;
+    border:2px solid transparent;
+    cursor:pointer;
+    position:relative;
+  }
+  .swatch.selected{ border-color:var(--ink); }
+  .swatch.selected::after{
+    content:'✓';
+    position:absolute;
+    inset:0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    color:rgba(0,0,0,0.55);
+    font-size:18px;
+    font-weight:700;
+  }
+</style>
+</head>
+<body>
+
+  <div class="tabs-row" id="tabsRow"></div>
+
+  <div class="counter-zone" id="counterZone"></div>
+
+  <div class="ledger" id="ledger"></div>
+
+  <div class="entry-bar" id="entryBar" style="display:none;">
+    <button class="entry-toggle is-add" id="signToggle">+</button>
+    <input id="op-name" type="text" placeholder="What for?" maxlength="40">
+    <input id="op-amount" type="number" inputmode="decimal" placeholder="0">
+    <button class="entry-submit" id="entrySubmit">↵</button>
+  </div>
+
+  <!-- New profile modal -->
+  <div class="modal-backdrop" id="profileModal">
+    <div class="modal">
+      <h3>New profile</h3>
+      <label for="profile-name">Name</label>
+      <input id="profile-name" type="text" placeholder="e.g. Groceries, Savings" maxlength="24">
+      <label for="profile-start">Starting number</label>
+      <input id="profile-start" type="number" inputmode="decimal" placeholder="0">
+      <div class="row">
+        <button class="btn-cancel" id="profileCancel">Cancel</button>
+        <button class="btn-confirm" id="profileConfirm">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Profile menu modal -->
+  <div class="modal-backdrop" id="menuModal">
+    <div class="modal">
+      <h3 id="menuTitle">Profile</h3>
+      <div class="row">
+        <button class="btn-cancel" id="menuCancel">Close</button>
+        <button class="btn-danger" id="menuDelete">Delete profile</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Theme modal -->
+  <div class="modal-backdrop" id="themeModal">
+    <div class="modal">
+      <h3>App color</h3>
+      <div class="swatch-grid" id="swatchGrid"></div>
+      <div class="row">
+        <button class="btn-cancel" id="themeCancel">Close</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(function(){
+  let profiles = [];
+  let opsCache = {};
+  let activeId = null;
+  let sign = -1; // default to subtract, like the example
+
+  const THEMES = [
+    {id:'brass',  label:'Brass',  hex:'#c9a04e'},
+    {id:'azure',  label:'Azure',  hex:'#6f8fc9'},
+    {id:'sage',   label:'Sage',   hex:'#6fa893'},
+    {id:'violet', label:'Violet', hex:'#9a7fc9'},
+    {id:'rose',   label:'Rose',   hex:'#c97fa0'},
+    {id:'coral',  label:'Coral',  hex:'#d98a5f'},
+    {id:'mint',   label:'Mint',   hex:'#6fc9ab'},
+    {id:'slate',  label:'Slate',  hex:'#8e9bb0'},
+  ];
+  let currentTheme = 'brass';
+
+  const tabsRow = document.getElementById('tabsRow');
+  const counterZone = document.getElementById('counterZone');
+  const ledgerEl = document.getElementById('ledger');
+  const entryBar = document.getElementById('entryBar');
+  const signToggle = document.getElementById('signToggle');
+  const opNameInput = document.getElementById('op-name');
+  const opAmountInput = document.getElementById('op-amount');
+  const entrySubmit = document.getElementById('entrySubmit');
+
+  const profileModal = document.getElementById('profileModal');
+  const profileNameInput = document.getElementById('profile-name');
+  const profileStartInput = document.getElementById('profile-start');
+
+  const menuModal = document.getElementById('menuModal');
+  const menuTitle = document.getElementById('menuTitle');
+
+  const themeModal = document.getElementById('themeModal');
+  const swatchGrid = document.getElementById('swatchGrid');
+
+  async function safeGet(key){
+    try{
+      const raw = localStorage.getItem('tally:'+key);
+      return raw ? JSON.parse(raw) : null;
+    }catch(e){ return null; }
+  }
+  async function safeSet(key, value){
+    try{ localStorage.setItem('tally:'+key, JSON.stringify(value)); }
+    catch(e){ console.error('storage set failed', key, e); }
+  }
+  async function safeDelete(key){
+    try{ localStorage.removeItem('tally:'+key); }catch(e){}
+  }
+
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  async function loadAll(){
+    const savedTheme = await safeGet('theme');
+    if(savedTheme && THEMES.find(t=>t.id===savedTheme)) currentTheme = savedTheme;
+    applyTheme(currentTheme);
+
+    profiles = (await safeGet('profiles')) || [];
+    activeId = (await safeGet('activeProfile'));
+    if(activeId && !profiles.find(p=>p.id===activeId)) activeId = null;
+    if(!activeId && profiles.length) activeId = profiles[0].id;
+    for(const p of profiles){
+      opsCache[p.id] = (await safeGet('ops:'+p.id)) || [];
+    }
+    render();
+  }
+
+  function applyTheme(id){
+    const t = THEMES.find(x=>x.id===id) || THEMES[0];
+    document.documentElement.style.setProperty('--brass', t.hex);
+    currentTheme = t.id;
+  }
+
+  function total(p){
+    const ops = opsCache[p.id] || [];
+    return ops.reduce((sum,o)=> sum + o.amount, p.start);
+  }
+
+  function formatNumber(n){
+    const rounded = Math.round(n * 100) / 100;
+    return rounded.toLocaleString('en-US', {maximumFractionDigits:2});
+  }
+
+  function renderTabs(){
+    tabsRow.innerHTML = '';
+    profiles.forEach(p=>{
+      const b = document.createElement('button');
+      b.className = 'tab' + (p.id===activeId ? ' active' : '');
+      b.textContent = p.name;
+      b.onclick = ()=> selectProfile(p.id);
+      tabsRow.appendChild(b);
+    });
+    const addBtn = document.createElement('button');
+    addBtn.className = 'tab-add';
+    addBtn.textContent = '+';
+    addBtn.onclick = openProfileModal;
+    tabsRow.appendChild(addBtn);
+
+    if(activeId){
+      const menuBtn = document.createElement('button');
+      menuBtn.className = 'tab-menu-btn';
+      menuBtn.textContent = '⋯';
+      menuBtn.onclick = openMenuModal;
+      tabsRow.appendChild(menuBtn);
+    }
+
+    const themeBtn = document.createElement('button');
+    themeBtn.className = 'tab-theme-btn';
+    themeBtn.title = 'Change color';
+    themeBtn.onclick = openThemeModal;
+    tabsRow.appendChild(themeBtn);
+  }
+
+  function renderCounter(){
+    counterZone.innerHTML = '';
+    const p = profiles.find(x=>x.id===activeId);
+    if(!p){
+      entryBar.style.display = 'none';
+      counterZone.innerHTML = `
+        <div class="empty-state">
+          <h2>No profile yet</h2>
+          <p>Create a profile to start tracking a number — money, reps, days, anything that goes up or down.</p>
+          <button id="emptyCreate">Create your first profile</button>
+        </div>`;
+      document.getElementById('emptyCreate').onclick = openProfileModal;
+      return;
+    }
+    entryBar.style.display = 'flex';
+    const t = total(p);
+    const nameEl = document.createElement('div');
+    nameEl.className = 'profile-name';
+    nameEl.textContent = p.name;
+    counterZone.appendChild(nameEl);
+
+    const strip = document.createElement('div');
+    strip.className = 'digit-strip';
+    const str = formatNumber(t);
+    [...str].forEach(ch=>{
+      const cell = document.createElement('div');
+      const isSymbol = !/[0-9]/.test(ch);
+      cell.className = 'digit-cell' + (isSymbol ? ' symbol' : '') + (t<0 ? ' negative' : '');
+      cell.textContent = ch;
+      strip.appendChild(cell);
+    });
+    counterZone.appendChild(strip);
+  }
+
+  function timeAgo(iso){
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-GB', {day:'numeric', month:'short'}) + ', ' +
+           d.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
+  }
+
+  function renderLedger(){
+    ledgerEl.innerHTML = '';
+    const p = profiles.find(x=>x.id===activeId);
+    if(!p) return;
+    const ops = (opsCache[p.id] || []).slice().sort((a,b)=> b.date.localeCompare(a.date));
+    if(!ops.length){
+      ledgerEl.innerHTML = '<div class="ledger-empty">No operations yet. Add one below.</div>';
+      return;
+    }
+    ops.forEach(o=>{
+      const row = document.createElement('div');
+      row.className = 'ledger-row';
+      const isAdd = o.amount >= 0;
+      row.innerHTML = `
+        <div class="dot ${isAdd?'add':'sub'}"></div>
+        <div class="ledger-meta">
+          <div class="ledger-op-name">${escapeHtml(o.name || 'Untitled')}</div>
+          <div class="ledger-date">${timeAgo(o.date)}</div>
+        </div>
+        <div class="ledger-amount ${isAdd?'add':'sub'}">${isAdd?'+':''}${formatNumber(o.amount)}</div>
+        <button class="ledger-del" data-id="${o.id}">✕</button>
+      `;
+      row.querySelector('.ledger-del').onclick = ()=> deleteOp(p.id, o.id);
+      ledgerEl.appendChild(row);
+    });
+  }
+
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function render(){
+    renderTabs();
+    renderCounter();
+    renderLedger();
+  }
+
+  async function selectProfile(id){
+    activeId = id;
+    await safeSet('activeProfile', id);
+    render();
+  }
+
+  async function deleteOp(profileId, opId){
+    opsCache[profileId] = (opsCache[profileId]||[]).filter(o=>o.id!==opId);
+    await safeSet('ops:'+profileId, opsCache[profileId]);
+    render();
+  }
+
+  // ---- profile creation ----
+  function openProfileModal(){
+    profileNameInput.value = '';
+    profileStartInput.value = '';
+    profileModal.classList.add('open');
+    setTimeout(()=>profileNameInput.focus(), 50);
+  }
+  function closeProfileModal(){ profileModal.classList.remove('open'); }
+
+  document.getElementById('profileCancel').onclick = closeProfileModal;
+  document.getElementById('profileConfirm').onclick = async ()=>{
+    const name = profileNameInput.value.trim();
+    const start = parseFloat(profileStartInput.value);
+    if(!name || isNaN(start)) return;
+    const p = {id: uid(), name, start};
+    profiles.push(p);
+    opsCache[p.id] = [];
+    await safeSet('profiles', profiles);
+    await safeSet('ops:'+p.id, []);
+    activeId = p.id;
+    await safeSet('activeProfile', activeId);
+    closeProfileModal();
+    render();
+  };
+
+  // ---- profile menu / delete ----
+  function openMenuModal(){
+    const p = profiles.find(x=>x.id===activeId);
+    if(!p) return;
+    menuTitle.textContent = p.name;
+    menuModal.classList.add('open');
+  }
+  document.getElementById('menuCancel').onclick = ()=> menuModal.classList.remove('open');
+  document.getElementById('menuDelete').onclick = async ()=>{
+    const p = profiles.find(x=>x.id===activeId);
+    if(!p) return;
+    profiles = profiles.filter(x=>x.id!==p.id);
+    delete opsCache[p.id];
+    await safeSet('profiles', profiles);
+    await safeDelete('ops:'+p.id);
+    activeId = profiles.length ? profiles[0].id : null;
+    await safeSet('activeProfile', activeId || '');
+    menuModal.classList.remove('open');
+    render();
+  };
+
+  // ---- theme picker ----
+  function openThemeModal(){
+    renderSwatches();
+    themeModal.classList.add('open');
+  }
+  function renderSwatches(){
+    swatchGrid.innerHTML = '';
+    THEMES.forEach(t=>{
+      const sw = document.createElement('div');
+      sw.className = 'swatch' + (t.id===currentTheme ? ' selected' : '');
+      sw.style.background = t.hex;
+      sw.title = t.label;
+      sw.onclick = async ()=>{
+        applyTheme(t.id);
+        await safeSet('theme', t.id);
+        renderSwatches();
+        renderTabs();
+      };
+      swatchGrid.appendChild(sw);
+    });
+  }
+  document.getElementById('themeCancel').onclick = ()=> themeModal.classList.remove('open');
+
+  // ---- entry bar ----
+  signToggle.onclick = ()=>{
+    sign = sign === -1 ? 1 : -1;
+    signToggle.textContent = sign === 1 ? '+' : '−';
+    signToggle.classList.toggle('is-add', sign===1);
+  };
+  signToggle.textContent = '−';
+
+  entrySubmit.onclick = async ()=>{
+    const p = profiles.find(x=>x.id===activeId);
+    if(!p) return;
+    const name = opNameInput.value.trim();
+    const raw = parseFloat(opAmountInput.value);
+    if(isNaN(raw) || raw === 0) return;
+    const amount = Math.abs(raw) * sign;
+    const op = {id: uid(), name: name || (sign>0?'Add':'Subtract'), amount, date: new Date().toISOString()};
+    opsCache[p.id] = opsCache[p.id] || [];
+    opsCache[p.id].push(op);
+    await safeSet('ops:'+p.id, opsCache[p.id]);
+    opNameInput.value = '';
+    opAmountInput.value = '';
+    render();
+    opAmountInput.focus();
+  };
+  opAmountInput.addEventListener('keydown', e=>{ if(e.key==='Enter') entrySubmit.click(); });
+  opNameInput.addEventListener('keydown', e=>{ if(e.key==='Enter') opAmountInput.focus(); });
+
+  loadAll();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+    });
+  }
+})();
+</script>
+</body>
+</html>
