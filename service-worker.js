@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tally-cache-v1';
+const CACHE_NAME = 'tally-cache-v2';
 const ASSETS = [
   './index.html',
   './manifest.json',
